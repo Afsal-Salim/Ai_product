@@ -1,0 +1,31 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.egg-info/
+.venv/
+venv/
+.env
+.env.*
+
+# Node
+node_modules/
+.next/
+out/
+.npm/
+
+# OS / editor
+.DS_Store
+.vscode/
+*.swp
+
+# Build / coverage
+coverage/
+htmlcov/
+.pytest_cache/
+.mypy_cache/
+
+# Docker / local data
+postgres_data/
+redis_data/
