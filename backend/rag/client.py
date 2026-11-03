@@ -1,0 +1,51 @@
+try:
+    from google import genai
+    from google.genai import types
+except ImportError:  # pragma: no cover - dependency is optional until install time
+    genai = None
+    types = None
+
+from .config import settings
+
+
+class GeminiClient:
+    def __init__(self, api_key: str | None = None, model: str | None = None):
+        if genai is None or types is None:
+            raise ImportError(
+                "The Google GenAI dependency is not installed. "
+                "Run: pip install -r backend/requirements.txt"
+            )
+
+        self.api_key = api_key or settings.API_KEY
+        self.model = model or settings.MODEL
+
+        if not self.api_key:
+            raise ValueError("GEMINI_API_KEY is missing from .env")
+
+        self.client = genai.Client(api_key=self.api_key)
+
+    @staticmethod
+    def build_history(messages):
+        history = []
+
+        for message in messages:
+            role = "user" if message["role"] == "user" else "model"
+            history.append(
+                types.Content(
+                    role=role,
+                    parts=[types.Part.from_text(text=message["content"])],
+                )
+            )
+
+        return history
+
+    def create_chat(self, system_prompt: str, history=None):
+        return self.client.chats.create(
+            model=self.model,
+            config=types.GenerateContentConfig(
+                system_instruction=system_prompt,
+                temperature=0.7,
+                max_output_tokens=512,
+            ),
+            history=history or [],
+        )
