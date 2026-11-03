@@ -67,6 +67,23 @@ class DatabaseAgent:
         metadata = self.metadata_retriever.get_metadata(
             category=extracted_intent["category"]
         )
+
+        # Step 4: Generate SQL query
+        sql_query = self.query_generator.generate_query(
+            extracted_intent=extracted_intent,
+            metadata=metadata
+        )
+
+        # Step 5: Validate SQL query
+        validated_sql = self.query_validator.validate_sql(
+            sql_query=sql_query,
+            metadata=metadata
+        )
+
+        # Step 6: Execute SQL query
+        query_result = self.query_executor.execute_query(
+            sql_query=validated_sql,
+        )
         
 
         return {
