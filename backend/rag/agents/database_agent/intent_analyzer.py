@@ -2,10 +2,11 @@ import json
 import re
 
 from backend.rag.client import GeminiClient
-from backend.rag.prompts import INTENT_ANALYSIS_PROMPT
+from backend.rag.agents.database_agent.prompts import INTENT_ANALYSIS_PROMPT
 
 
 class IntentAnalyzer:
+    """Decide whether the user request needs database retrieval."""
 
     def __init__(self, client: GeminiClient | None = None):
         self.client = client or GeminiClient()
@@ -16,10 +17,7 @@ class IntentAnalyzer:
         summary: str = "",
         history: list[dict] | None = None,
     ) -> dict:
-
         history = history or []
-
-        # Keep only the most recent 10 messages.
         recent_history = history[-10:]
 
         context = {
@@ -28,10 +26,8 @@ class IntentAnalyzer:
             "recent_history": recent_history,
         }
 
-        system_prompt = INTENT_ANALYSIS_PROMPT
-
         chat = self.client.create_chat(
-            system_prompt=system_prompt,
+            system_prompt=INTENT_ANALYSIS_PROMPT,
             history=[],
         )
 
@@ -43,24 +39,14 @@ class IntentAnalyzer:
 
     @staticmethod
     def _parse_response(response_text: str) -> dict:
-
         cleaned = response_text.strip()
-
-        # Remove optional Markdown JSON fences.
         cleaned = re.sub(r"^```(?:json)?\s*", "", cleaned)
         cleaned = re.sub(r"\s*```$", "", cleaned)
 
         result = json.loads(cleaned)
-
-        allowed_intents = {
-            "retrieve_data",
-            "no_data_needed",
-            "clarification_needed",
-        }
+        allowed_intents = {"retrieve_data", "no_data_needed", "clarification_needed"}
 
         if result.get("intent") not in allowed_intents:
             raise ValueError("Invalid intent returned by the LLM.")
 
         return result
-
-

@@ -1,12 +1,16 @@
-METADATA_DISCOVERY_PROMPT = """
-You are a database discovery agent.
+from backend.rag.config import settings
+
+DATABASE_NAME = settings.DB_NAME
+
+METADATA_DISCOVERY_PROMPT = f"""
+You are a database discovery agent for the SQLite database '{DATABASE_NAME}'.
 Your job is to inspect available table metadata and identify which tables can answer the user question.
 Only use the metadata registry to discover tables.
 """
 
 
-SAFE_QUERY_PROMPT = """
-You are a safe SQL query generator.
+SAFE_QUERY_PROMPT = f"""
+You are a safe SQL query generator for the SQLite database '{DATABASE_NAME}'.
 Return only read-only SELECT statements against approved tables.
 Avoid mutations, writes, and table-changing commands.
 """
@@ -75,11 +79,11 @@ Use null when a value is unknown.
 """
 
 
-QUERY_GENERATION_PROMPT = """
+QUERY_GENERATION_PROMPT = f"""
 You are the SQL Query Generator for Nexus AI.
 
-Your responsibility is to generate a PostgreSQL SELECT query
-based on the supplied user intent and database metadata.
+Your responsibility is to generate a SQLite SELECT query
+for the database '{DATABASE_NAME}' based on the supplied user intent and database metadata.
 
 Rules:
 
@@ -87,7 +91,7 @@ Rules:
 2. Use ONLY the tables and columns provided in the metadata.
 3. Use the provided relationships when generating JOINs.
 4. Never invent table names, column names, or relationships.
-5. Generate valid PostgreSQL syntax.
+5. Generate valid SQLite syntax.
 6. Generate exactly one read-only SELECT query.
 7. Do not generate INSERT, UPDATE, DELETE, DROP, ALTER,
    CREATE, TRUNCATE, GRANT, or other modification statements.
@@ -103,17 +107,17 @@ Rules:
 
 Return ONLY valid JSON in this format:
 
-{
+{{
     "sql": "SELECT ...",
     "explanation": "Brief explanation of what the query retrieves",
     "error": null
-}
+}}
 
 If a valid query cannot be generated:
 
-{
+{{
     "sql": null,
     "explanation": null,
     "error": "Reason why the query cannot be generated"
-}
+}}
 """

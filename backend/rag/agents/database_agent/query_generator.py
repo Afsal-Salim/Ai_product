@@ -2,7 +2,7 @@ import json
 import re
 
 from backend.rag.client import GeminiClient
-from backend.rag.prompts import QUERY_GENERATION_PROMPT
+from backend.rag.agents.database_agent.prompts import QUERY_GENERATION_PROMPT
 
 class QueryGenerator:
 

@@ -8,7 +8,8 @@ load_dotenv()
 
 class Settings:
     BASE_DIR = Path(__file__).resolve().parent
-    DB_PATH = BASE_DIR / "nexus.db"
+    DB_NAME = os.getenv("DB_NAME", "nexus.db")
+    DB_PATH = BASE_DIR / DB_NAME
     API_KEY = os.getenv("GEMINI_API_KEY") or os.getenv("GEMINI_API_KEY2")
     MODEL = os.getenv("GEMINI_MODEL", "gemini-2.0-flash")
 
