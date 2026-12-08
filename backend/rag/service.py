@@ -10,6 +10,7 @@ from .database import (
     update_conversation_summary,
 )
 from .prompts import BASIC_RESPONSE_STRUCTURE, CONVERSATION_SUMMARY_PROMPT
+from .agents.database_agent.agent import DatabaseAgent
 
 
 class NexusChatService:
@@ -42,31 +43,62 @@ class NexusChatService:
         previous_summary = get_conversation_summary(conversation_id)
         history = GeminiClient.build_history(previous_messages)
 
+        print("\n=== RAG TRACE START ===")
+        print(f"conversation_id: {conversation_id}")
+        print(f"user_input: {user_input}")
+        print(f"previous_summary: {previous_summary}")
+        print(f"previous_message_count: {len(previous_messages)}")
+
         save_message(conversation_id, "user", user_input)
 
-        chat = self.client.create_chat(
-            system_prompt=BASIC_RESPONSE_STRUCTURE,
-            history=history,
-        )
-        response = chat.send_message(message=user_input)
-        assistant_response = response.text.strip()
+        try:
+            agent = DatabaseAgent()
+            db_result = agent.db_data_retriever(
+                user_message=user_input,
+                summary=previous_summary or "",
+                history=previous_messages,
+            )
+            print(f"database_agent_result: {db_result}")
 
-        save_message(conversation_id, "assistant", assistant_response)
+            if db_result.get("retrieval_required") and db_result.get("data"):
+                assistant_response = str(db_result["data"])
+            else:
+                chat = self.client.create_chat(
+                    system_prompt=BASIC_RESPONSE_STRUCTURE,
+                    history=history,
+                )
+                response = chat.send_message(message=user_input)
+                assistant_response = response.text.strip()
+        except Exception as error:
+            print(f"Warning: DatabaseAgent failed: {error}")
+            chat = self.client.create_chat(
+                system_prompt=BASIC_RESPONSE_STRUCTURE,
+                history=history,
+            )
+            response = chat.send_message(message=user_input)
+            assistant_response = response.text.strip()
+
+        print(f"assistant_response: {assistant_response}")
+        save_message(conversation_id, "assistant", str(assistant_response))
 
         try:
             new_messages = [
                 *previous_messages,
                 {"role": "user", "content": user_input},
-                {"role": "assistant", "content": assistant_response},
+                {"role": "assistant", "content": str(assistant_response)},
             ]
+            print(f"new_messages: {new_messages}")
 
             updated_summary = self.generate_summary(previous_summary, new_messages)
+            print(f"generated_summary: {updated_summary}")
+
             if updated_summary:
                 print(f"\n📝 Updated conversation summary:\n{updated_summary}\n")
                 update_conversation_summary(conversation_id, updated_summary)
         except Exception as error:
             print(f"Warning: Could not update conversation summary: {error}")
 
+        print("=== RAG TRACE END ===\n")
         return assistant_response, conversation_id
 
     def start_chat(self):
