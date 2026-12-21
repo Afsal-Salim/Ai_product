@@ -60,7 +60,9 @@ class NexusChatService:
             )
             print(f"database_agent_result: {db_result}")
 
-            if db_result.get("retrieval_required") and db_result.get("data"):
+            if db_result.get("clarification_question"):
+                assistant_response = db_result["clarification_question"]
+            elif db_result.get("retrieval_required") and db_result.get("data"):
                 assistant_response = str(db_result["data"])
             else:
                 chat = self.client.create_chat(

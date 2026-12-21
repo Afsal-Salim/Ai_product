@@ -10,6 +10,41 @@ class MetadataRetriever:
     def __init__(self, db_path: str | None = None):
         self.db_path = db_path or settings.DB_PATH
 
+    def get_category_catalog(self) -> list[dict]:
+        """Return active registry categories and the tables registered under each."""
+        catalog: dict[str, dict] = {}
+
+        with sqlite3.connect(self.db_path) as conn:
+            conn.row_factory = sqlite3.Row
+            rows = conn.execute(
+                """
+                SELECT
+                    category,
+                    table_name,
+                    display_name,
+                    description
+                FROM data_registry
+                WHERE is_active = 1
+                ORDER BY category, table_name
+                """
+            ).fetchall()
+
+        for row in rows:
+            category = row["category"]
+            if category not in catalog:
+                catalog[category] = {
+                    "category": category,
+                    "tables": [],
+                }
+
+            catalog[category]["tables"].append({
+                "table_name": row["table_name"],
+                "display_name": row["display_name"],
+                "description": row["description"],
+            })
+
+        return list(catalog.values())
+
     def get_metadata(self, category: str) -> list[dict]:
 
         metadata = []
