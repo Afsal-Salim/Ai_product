@@ -6,7 +6,7 @@ from backend.rag.agents.file_generator.prompts import DOCUMENT_INTENT_ANALYSIS_P
 
 
 class IntentAnalyzer:
-    """Decide whether the user request needs database retrieval."""
+    """Decide whether the user request needs document generation."""
 
     ALLOWED_INTENTS = {
         "generate_document",
@@ -36,6 +36,8 @@ class IntentAnalyzer:
         chat = self.client.create_chat(
             system_prompt=DOCUMENT_INTENT_ANALYSIS_PROMPT,
             history=[],
+            temperature=0.2,
+            max_output_tokens=1024,
         )
 
         response = chat.send_message(

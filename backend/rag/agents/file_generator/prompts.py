@@ -141,8 +141,7 @@ Format-specific guidelines:
 - xlsx: Generate worksheets with column headers, rows and appropriate
   sheet names.
 - csv: Generate tabular data with consistent columns.
-- md/html: Generate appropriately structured content.
-- txt: Generate clean, readable text.
+- md/html/txt: Use the same section structure as DOCX/PDF.
 
 Important rules:
 
@@ -203,5 +202,5 @@ For XLSX/CSV, use:
     ]
 }
 
-Adapt the structure for other supported formats when necessary.
+For MD/HTML/TXT, use the DOCX/PDF section structure.
 """

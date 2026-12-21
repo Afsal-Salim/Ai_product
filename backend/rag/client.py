@@ -39,13 +39,19 @@ class GeminiClient:
 
         return history
 
-    def create_chat(self, system_prompt: str, history=None):
+    def create_chat(
+        self,
+        system_prompt: str,
+        history=None,
+        temperature: float = 0.7,
+        max_output_tokens: int = 512,
+    ):
         return self.client.chats.create(
             model=self.model,
             config=types.GenerateContentConfig(
                 system_instruction=system_prompt,
-                temperature=0.7,
-                max_output_tokens=512,
+                temperature=temperature,
+                max_output_tokens=max_output_tokens,
             ),
             history=history or [],
         )

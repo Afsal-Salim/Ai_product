@@ -1,5 +1,6 @@
 import json
 import re
+from pathlib import Path
 
 from backend.rag.client import GeminiClient
 from backend.rag.agents.file_generator.prompts import (
@@ -18,17 +19,21 @@ class DocumentContentGenerator:
         user_message: str,
         extracted_intent: dict,
         document_data: list[dict] | None = None,
+        uploaded_file: str | None = None,
     ) -> dict:
 
         context = {
             "user_request": user_message,
             "document_requirements": extracted_intent,
             "source_data": document_data or [],
+            "uploaded_file": self._read_uploaded_file(uploaded_file),
         }
 
         chat = self.client.create_chat(
             system_prompt=DOCUMENT_CONTENT_GENERATION_PROMPT,
             history=[],
+            temperature=0.4,
+            max_output_tokens=8192,
         )
 
         response = chat.send_message(
@@ -36,6 +41,20 @@ class DocumentContentGenerator:
         )
 
         return self._parse_response(response.text)
+
+    @staticmethod
+    def _read_uploaded_file(uploaded_file: str | None) -> str | None:
+        if not uploaded_file:
+            return None
+
+        path = Path(uploaded_file)
+        if path.exists() and path.is_file():
+            try:
+                return path.read_text(encoding="utf-8")
+            except UnicodeDecodeError:
+                return f"Uploaded file path: {path}"
+
+        return uploaded_file
 
     @staticmethod
     def _parse_response(response_text: str) -> dict:
