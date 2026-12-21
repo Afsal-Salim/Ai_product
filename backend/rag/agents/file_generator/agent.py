@@ -2,6 +2,7 @@ from backend.rag.client import GeminiClient
 from backend.rag.agents.file_generator.intent_analyzer import IntentAnalyzer
 from backend.rag.agents.file_generator.doc_generation import DocGenerator
 from backend.rag.agents.file_generator.file_renderer import SUPPORTED_FORMATS
+from backend.rag.agents.file_generator.content_file_writer import ContentFileWriter
 
 
 class DocGeneratorAgent:
@@ -11,6 +12,7 @@ class DocGeneratorAgent:
         self.client = client or GeminiClient()
         self.intent_analyzer = IntentAnalyzer(client=self.client)
         self.doc_generator = DocGenerator(client=self.client)
+        self.content_file_writer = ContentFileWriter()
 
     def generate_doc(
         self,
@@ -19,7 +21,22 @@ class DocGeneratorAgent:
         history: list[dict] | None = None,
         document_data: list[dict] | None = None,
         uploaded_file: str | None = None,
+        supplied_content: str | None = None,
+        output_format: str | None = None,
+        language: str | None = None,
     ) -> dict:
+
+        if supplied_content:
+            try:
+                return self.content_file_writer.write(
+                    content=supplied_content,
+                    output_format=output_format,
+                    language=language,
+                )
+            except Exception as error:
+                return self._error_response(
+                    f"File save failed: {error}"
+                )
 
         # Step 1: Analyze document intent
         try:

@@ -10,7 +10,7 @@ from .database import (
     update_conversation_summary,
 )
 from .prompts import BASIC_RESPONSE_STRUCTURE, CONVERSATION_SUMMARY_PROMPT
-from .agents.database_agent.agent import DatabaseAgent
+from .agents.supervisor.agent import Supervisor
 
 
 class NexusChatService:
@@ -52,27 +52,16 @@ class NexusChatService:
         save_message(conversation_id, "user", user_input)
 
         try:
-            agent = DatabaseAgent()
-            db_result = agent.db_data_retriever(
+            supervisor = Supervisor(client=self.client)
+            supervisor_result = supervisor.run(
                 user_message=user_input,
                 summary=previous_summary or "",
                 history=previous_messages,
             )
-            print(f"database_agent_result: {db_result}")
-
-            if db_result.get("clarification_question"):
-                assistant_response = db_result["clarification_question"]
-            elif db_result.get("retrieval_required") and db_result.get("data"):
-                assistant_response = str(db_result["data"])
-            else:
-                chat = self.client.create_chat(
-                    system_prompt=BASIC_RESPONSE_STRUCTURE,
-                    history=history,
-                )
-                response = chat.send_message(message=user_input)
-                assistant_response = response.text.strip()
+            print(f"supervisor_result: {supervisor_result}")
+            assistant_response = supervisor_result["response"]
         except Exception as error:
-            print(f"Warning: DatabaseAgent failed: {error}")
+            print(f"Warning: Supervisor failed: {error}")
             chat = self.client.create_chat(
                 system_prompt=BASIC_RESPONSE_STRUCTURE,
                 history=history,
