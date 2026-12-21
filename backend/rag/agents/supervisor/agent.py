@@ -22,6 +22,12 @@ ALLOWED_ACTIONS = {
 
 MAX_STEPS = 4
 
+ACTION_STATUS = {
+    "database_agent": "Looking up the requested data",
+    "code_creator": "Generating code",
+    "file_generator": "Creating the file",
+}
+
 
 class Supervisor:
     """Decide the next agent, pass needed data, and return the final answer."""
@@ -38,34 +44,61 @@ class Supervisor:
         summary: str = "",
         history: list[dict] | None = None,
     ) -> dict:
+        final_event = {
+            "success": True,
+            "response": "",
+            "steps": [],
+        }
+        for event in self.run_stream(user_message, summary, history):
+            if event.get("type") == "final":
+                final_event = {
+                    "success": True,
+                    "response": event.get("response") or "",
+                    "steps": event.get("steps") or [],
+                }
+        return final_event
+
+    def run_stream(
+        self,
+        user_message: str,
+        summary: str = "",
+        history: list[dict] | None = None,
+    ):
         history = history or []
         steps: list[dict] = []
 
         for _ in range(MAX_STEPS):
+            yield {"type": "status", "message": "Deciding the next step"}
             decision = self._decide(user_message, summary, history, steps)
 
             if not decision.get("needs_action"):
-                return self._finish(
+                yield from self._finish_stream(
                     user_message=user_message,
                     summary=summary,
                     history=history,
                     steps=steps,
                     final_answer=decision.get("response"),
                 )
+                return
 
             action = decision.get("action")
             if action not in ALLOWED_ACTIONS:
                 break
 
             if self._action_already_succeeded(steps, action):
-                return self._finish(
+                yield from self._finish_stream(
                     user_message=user_message,
                     summary=summary,
                     history=history,
                     steps=steps,
                     final_answer=None,
                 )
+                return
 
+            yield {
+                "type": "status",
+                "message": ACTION_STATUS.get(action, "Working on the next step"),
+            }
             step = self._execute(
                 action=action,
                 user_message=user_message,
@@ -75,16 +108,27 @@ class Supervisor:
                 inputs=decision.get("inputs") or {},
             )
             steps.append(step)
-            print(f"supervisor_step: {self._public_step(step)}")
+            yield self._agent_result_event(step)
+
+            if step.get("success") and step.get("file_path"):
+                yield from self._finish_stream(
+                    user_message=user_message,
+                    summary=summary,
+                    history=history,
+                    steps=steps,
+                    final_answer=self._completed_result(steps),
+                )
+                return
 
             if step.get("clarification_question"):
-                return {
-                    "success": True,
+                yield {
+                    "type": "final",
                     "response": step["clarification_question"],
                     "steps": self._public_steps(steps),
                 }
+                return
 
-        return self._finish(
+        yield from self._finish_stream(
             user_message=user_message,
             summary=summary,
             history=history,
@@ -113,9 +157,15 @@ class Supervisor:
             temperature=0.2,
             max_output_tokens=1024,
         )
-        response = chat.send_message(
-            message=json.dumps(context, ensure_ascii=False, default=str)
-        )
+        try:
+            response = self.client.send_message(
+                chat,
+                json.dumps(context, ensure_ascii=False, default=str),
+            )
+        except Exception as error:
+            if steps and self._completed_result(steps):
+                return {"needs_action": False, "action": None, "inputs": {}, "response": None}
+            raise error
         return self._parse_decision(response.text)
 
     def _execute(
@@ -246,39 +296,54 @@ class Supervisor:
             "error": result.get("error"),
         }
 
-    def _finish(
+    def _finish_stream(
         self,
         user_message: str,
         summary: str,
         history: list[dict],
         steps: list[dict],
         final_answer: str | None,
-    ) -> dict:
+    ):
         if isinstance(final_answer, str) and final_answer.strip():
             response = final_answer.strip()
-        else:
-            response = self._compose_answer(user_message, summary, history, steps)
+            yield {"type": "final", "response": response, "steps": self._public_steps(steps)}
+            return
 
-        return {
-            "success": True,
+        completed = self._completed_result(steps)
+        if completed:
+            yield {"type": "final", "response": completed, "steps": self._public_steps(steps)}
+            return
+
+        yield {"type": "status", "message": "Preparing the answer"}
+        parts: list[str] = []
+        for chunk in self._compose_answer_stream(
+            user_message, summary, history, steps
+        ):
+            parts.append(chunk)
+            yield {"type": "token", "text": chunk}
+
+        response = "".join(parts).strip()
+        yield {
+            "type": "final",
             "response": response,
             "steps": self._public_steps(steps),
         }
 
-    def _compose_answer(
+    def _compose_answer_stream(
         self,
         user_message: str,
         summary: str,
         history: list[dict],
         steps: list[dict],
-    ) -> str:
+    ):
         if not steps:
             chat = self.client.create_chat(
                 system_prompt=BASIC_RESPONSE_STRUCTURE,
                 history=GeminiClient.build_history(history),
+                max_output_tokens=2048,
             )
-            response = chat.send_message(message=user_message)
-            return response.text.strip()
+            yield from self.client.stream_text(chat, user_message)
+            return
 
         context = {
             "current_message": user_message,
@@ -291,10 +356,60 @@ class Supervisor:
             temperature=0.3,
             max_output_tokens=2048,
         )
-        response = chat.send_message(
-            message=json.dumps(context, ensure_ascii=False, default=str)
+        yield from self.client.stream_text(
+            chat,
+            json.dumps(context, ensure_ascii=False, default=str),
         )
-        return response.text.strip()
+
+    @staticmethod
+    def _completed_result(steps: list[dict]) -> str | None:
+        parts = []
+        file_path = None
+        code = None
+        rows = None
+
+        for step in steps:
+            if step.get("file_path"):
+                file_path = step["file_path"]
+            if step.get("code"):
+                code = step["code"]
+            if step.get("retrieval_required") and step.get("full_data") is not None:
+                rows = step.get("full_data") or []
+
+        if file_path:
+            parts.append(f"I created the file at {file_path}.")
+        if code:
+            parts.append(code)
+        if rows:
+            parts.append(f"Retrieved {len(rows)} rows:\n{rows}")
+
+        return "\n\n".join(parts) if parts else None
+
+    def _agent_result_event(self, step: dict) -> dict:
+        event = {
+            "type": "agent_result",
+            "agent": step.get("action"),
+            "success": step.get("success"),
+        }
+
+        if step.get("clarification_question"):
+            event["clarification_question"] = step["clarification_question"]
+        if step.get("error"):
+            event["error"] = step["error"]
+        if step.get("code"):
+            event["language"] = step.get("language")
+            event["code"] = step["code"]
+        if step.get("retrieval_required") and step.get("full_data") is not None:
+            rows = step.get("full_data") or []
+            event["row_count"] = len(rows)
+            event["rows"] = rows[:20]
+        if step.get("file_path"):
+            event["file_path"] = step["file_path"]
+            event["output_format"] = step.get("output_format")
+        if step.get("status"):
+            event["status"] = step["status"]
+
+        return event
 
     @staticmethod
     def _parse_decision(response_text: str) -> dict:

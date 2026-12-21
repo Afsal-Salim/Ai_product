@@ -13,6 +13,7 @@ class Settings:
     GENERATED_DOCUMENTS_DIR = BASE_DIR / "generated_documents"
     API_KEY = os.getenv("GEMINI_API_KEY") or os.getenv("GEMINI_API_KEY2")
     MODEL = os.getenv("GEMINI_MODEL", "gemini-2.0-flash")
+    DEBUG = os.getenv("RAG_DEBUG", "").strip().lower() in {"1", "true", "yes"}
 
 
 settings = Settings()

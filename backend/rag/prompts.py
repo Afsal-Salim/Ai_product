@@ -46,6 +46,7 @@ CONVERSATION_SUMMARY_PROMPT = """
     Instructions:
     - Combine the previous summary with the new messages.
     - Preserve important facts, user preferences, goals, decisions, and ongoing tasks.
+    - Preserve generated file paths, file names, and the purpose of each generated file.
     - Maintain relevant technical details such as technologies, project names, and implementation decisions.
     - Remove outdated or repeated information when appropriate.
     - Do not invent information.

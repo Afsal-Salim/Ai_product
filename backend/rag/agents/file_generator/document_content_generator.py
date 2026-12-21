@@ -36,8 +36,9 @@ class DocumentContentGenerator:
             max_output_tokens=8192,
         )
 
-        response = chat.send_message(
-            message=json.dumps(context, ensure_ascii=False, default=str)
+        response = self.client.send_message(
+            chat,
+            json.dumps(context, ensure_ascii=False, default=str),
         )
 
         return self._parse_response(response.text)

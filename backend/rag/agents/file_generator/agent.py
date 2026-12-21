@@ -1,3 +1,5 @@
+import re
+
 from backend.rag.client import GeminiClient
 from backend.rag.agents.file_generator.intent_analyzer import IntentAnalyzer
 from backend.rag.agents.file_generator.doc_generation import DocGenerator
@@ -32,6 +34,7 @@ class DocGeneratorAgent:
                     content=supplied_content,
                     output_format=output_format,
                     language=language,
+                    title=self._title_from_request(user_message),
                 )
             except Exception as error:
                 return self._error_response(
@@ -165,6 +168,17 @@ class DocGeneratorAgent:
             "can_proceed": True,
             "response": None,
         }
+
+    @staticmethod
+    def _title_from_request(user_message: str) -> str | None:
+        ignored = {
+            "generate", "file", "python", "code", "the", "should", "that",
+            "this", "with", "and", "for", "from", "into", "make", "create",
+            "write", "save", "please", "using",
+        }
+        words = re.findall(r"[A-Za-z][A-Za-z0-9_+-]{2,}", user_message.lower())
+        useful = [word for word in words if word not in ignored]
+        return useful[0] if useful else None
 
     @staticmethod
     def _error_response(error: str) -> dict:

@@ -38,8 +38,9 @@ class CategoryMatcher:
             history=[],
         )
 
-        response = chat.send_message(
-            message=json.dumps(context, ensure_ascii=False)
+        response = self.client.send_message(
+            chat,
+            json.dumps(context, ensure_ascii=False),
         )
 
         return self._parse_response(response.text, category_catalog)

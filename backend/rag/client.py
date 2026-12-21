@@ -1,3 +1,5 @@
+import time
+
 try:
     from google import genai
     from google.genai import types
@@ -54,4 +56,39 @@ class GeminiClient:
                 max_output_tokens=max_output_tokens,
             ),
             history=history or [],
+        )
+
+    def send_message(self, chat, message: str):
+        return self._retry(lambda: chat.send_message(message))
+
+    def stream_text(self, chat, message: str):
+        for attempt in range(3):
+            yielded = False
+            try:
+                for chunk in chat.send_message_stream(message):
+                    text = getattr(chunk, "text", None)
+                    if text:
+                        yielded = True
+                        yield text
+                return
+            except Exception as error:
+                if yielded or attempt == 2 or not self._is_transient(error):
+                    raise
+                time.sleep(1.5 * (attempt + 1))
+
+    def _retry(self, operation):
+        for attempt in range(3):
+            try:
+                return operation()
+            except Exception as error:
+                if attempt == 2 or not self._is_transient(error):
+                    raise
+                time.sleep(1.5 * (attempt + 1))
+
+    @staticmethod
+    def _is_transient(error: Exception) -> bool:
+        message = str(error).lower()
+        return any(
+            marker in message
+            for marker in ("503", "unavailable", "429", "resource exhausted", "timeout")
         )

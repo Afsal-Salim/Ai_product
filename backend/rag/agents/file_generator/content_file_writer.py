@@ -48,12 +48,13 @@ class ContentFileWriter:
         content: str,
         output_format: str | None = None,
         language: str | None = None,
+        title: str | None = None,
     ) -> dict:
         if not isinstance(content, str) or not content.strip():
             raise ValueError("No content is available to save.")
 
         extension = self._resolve_extension(output_format, language)
-        file_path = self.output_dir / self._build_file_name(content, extension)
+        file_path = self.output_dir / self._build_file_name(content, extension, title)
         file_path.write_text(content.rstrip() + "\n", encoding="utf-8")
 
         if not file_path.exists() or file_path.stat().st_size <= 0:
@@ -83,11 +84,17 @@ class ContentFileWriter:
         return "txt"
 
     @staticmethod
-    def _build_file_name(content: str, extension: str) -> str:
-        match = re.search(
+    def _build_file_name(content: str, extension: str, title: str | None) -> str:
+        function_names = re.findall(
             r"\b(?:def|class|function)\s+([A-Za-z_][A-Za-z0-9_]*)",
             content,
         )
-        slug = match.group(1).lower() if match else "generated_file"
+        title_slug = re.sub(r"[^a-z0-9]+", "_", (title or "").lower()).strip("_")
+        matching_name = next(
+            (name for name in function_names if name.lower() == title_slug),
+            None,
+        )
+        slug = matching_name or title_slug or (function_names[0] if function_names else "generated_file")
+        slug = slug[:60] or "generated_file"
         stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-        return f"{slug}_{stamp}.{extension}"
+        return f"{slug.lower()}_{stamp}.{extension}"

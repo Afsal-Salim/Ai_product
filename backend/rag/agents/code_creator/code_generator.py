@@ -33,8 +33,9 @@ class CodeGenerator:
             max_output_tokens=8192,
         )
 
-        response = chat.send_message(
-            message=json.dumps(context, ensure_ascii=False)
+        response = self.client.send_message(
+            chat,
+            json.dumps(context, ensure_ascii=False),
         )
 
         return self._parse_response(
@@ -53,6 +54,19 @@ class CodeGenerator:
         if not isinstance(result, dict):
             raise ValueError("Code generator must return a JSON object.")
 
+        needs_clarification = bool(result.get("needs_clarification"))
+        question = result.get("clarification_question")
+        if needs_clarification:
+            if not isinstance(question, str) or not question.strip():
+                raise ValueError("Clarification question is required.")
+            return {
+                "language": fallback_language,
+                "code": None,
+                "explanation": result.get("explanation"),
+                "needs_clarification": True,
+                "clarification_question": question.strip(),
+            }
+
         code = result.get("code")
         if not isinstance(code, str) or not code.strip():
             raise ValueError("Generated code is empty.")
@@ -68,4 +82,6 @@ class CodeGenerator:
             "language": language.strip().lower(),
             "code": code,
             "explanation": result.get("explanation"),
+            "needs_clarification": False,
+            "clarification_question": None,
         }

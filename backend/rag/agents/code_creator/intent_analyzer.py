@@ -43,8 +43,9 @@ class IntentAnalyzer:
             max_output_tokens=1024,
         )
 
-        response = chat.send_message(
-            message=json.dumps(context, ensure_ascii=False)
+        response = self.client.send_message(
+            chat,
+            json.dumps(context, ensure_ascii=False),
         )
 
         return self._parse_response(response.text)
@@ -65,8 +66,14 @@ class IntentAnalyzer:
         if intent not in cls.ALLOWED_INTENTS:
             raise ValueError(f"Invalid code intent: {intent}")
 
-        if intent == "clarification_needed" and not result.get("clarification_question"):
-            raise ValueError("Clarification question is required.")
+        needs_clarification = bool(result.get("needs_clarification"))
+        if intent == "clarification_needed" or needs_clarification:
+            question = result.get("clarification_question")
+            if not isinstance(question, str) or not question.strip():
+                raise ValueError("Clarification question is required.")
+            result["intent"] = "clarification_needed"
+            result["needs_clarification"] = True
+            result["clarification_question"] = question.strip()
 
         language = result.get("language")
         if not isinstance(language, str) or not language.strip():

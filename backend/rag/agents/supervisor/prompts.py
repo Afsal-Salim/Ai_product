@@ -28,6 +28,13 @@ Rules:
 - If the goal is finished, set needs_action=false and write response.
 - If the user must clarify something, set needs_action=false and
   put the question in response.
+- If the user asked for code but the problem, data structure,
+  input, or output is unclear, call code_creator so it can ask
+  what was not understood. Do not invent the missing details.
+- If a step returned a clarification question, stop and ask that
+  question. Do not save a file from guessed code.
+- If the user is explaining an earlier unclear request, use that
+  explanation with the original request.
 - If no agent is needed, set needs_action=false and answer directly.
 - Decide from the current goal and the results already collected.
   Do not follow a fixed sequence unless the current results require it.
@@ -89,6 +96,7 @@ Rules:
 - If code was generated and the user asked to see it, include the code.
 - If database rows were retrieved, summarize them clearly.
 - If a step failed, say what failed.
+- If a step asked for clarification, return that question.
 - Keep the answer clear and concise.
 - Return only the answer text.
 """

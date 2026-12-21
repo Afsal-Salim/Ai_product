@@ -43,7 +43,7 @@ class CodeCreatorAgent:
                 "code": None,
             }
 
-        if intent == "clarification_needed":
+        if intent == "clarification_needed" or extracted_intent.get("needs_clarification"):
             return {
                 "success": True,
                 "agent": "code_creator",
@@ -85,6 +85,16 @@ class CodeCreatorAgent:
             )
         except Exception as error:
             return self._error_response(f"Code generation failed: {error}")
+
+        if generated.get("needs_clarification"):
+            return {
+                "success": True,
+                "agent": "code_creator",
+                "status": "clarification_needed",
+                "clarification_question": generated.get("clarification_question"),
+                "language": None,
+                "code": None,
+            }
 
         return {
             "success": True,
