@@ -30,3 +30,4 @@ htmlcov/
 postgres_data/
 redis_data/
 backend/rag/generated_documents/
+learn_framework/
