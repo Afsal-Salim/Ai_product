@@ -19,11 +19,15 @@ class CodeGenerator:
         user_message: str,
         extracted_intent: dict,
         existing_code: str | None = None,
+        previous_results: list[dict] | None = None,
+        flow_status: dict | None = None,
     ) -> dict:
         context = {
             "user_request": user_message,
             "code_requirements": extracted_intent,
             "existing_code": existing_code,
+            "previous_results": previous_results or [],
+            "flow_status": flow_status or {},
         }
 
         chat = self.client.create_chat(

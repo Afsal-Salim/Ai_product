@@ -26,6 +26,9 @@ class IntentAnalyzer:
         user_message: str,
         summary: str = "",
         history: list[dict] | None = None,
+        previous_results: list[dict] | None = None,
+        flow_status: dict | None = None,
+        existing_code: str | None = None,
     ) -> dict:
         history = history or []
         recent_history = history[-10:]
@@ -34,6 +37,9 @@ class IntentAnalyzer:
             "current_message": user_message,
             "conversation_summary": summary,
             "recent_history": recent_history,
+            "flow_status": flow_status or {},
+            "previous_results": previous_results or [],
+            "existing_code_available": bool(existing_code),
         }
 
         chat = self.client.create_chat(

@@ -20,6 +20,8 @@ class DocumentContentGenerator:
         extracted_intent: dict,
         document_data: list[dict] | None = None,
         uploaded_file: str | None = None,
+        previous_results: list[dict] | None = None,
+        flow_status: dict | None = None,
     ) -> dict:
 
         context = {
@@ -27,6 +29,8 @@ class DocumentContentGenerator:
             "document_requirements": extracted_intent,
             "source_data": document_data or [],
             "uploaded_file": self._read_uploaded_file(uploaded_file),
+            "previous_results": previous_results or [],
+            "flow_status": flow_status or {},
         }
 
         chat = self.client.create_chat(

@@ -1,6 +1,8 @@
 import re
+from pathlib import Path
 
 from backend.rag.client import GeminiClient
+from backend.rag.file_access import ConfirmWrite, FileAccessError, FileAccessGate
 from backend.rag.agents.file_generator.intent_analyzer import IntentAnalyzer
 from backend.rag.agents.file_generator.doc_generation import DocGenerator
 from backend.rag.agents.file_generator.file_renderer import SUPPORTED_FORMATS
@@ -10,11 +12,16 @@ from backend.rag.agents.file_generator.content_file_writer import ContentFileWri
 class DocGeneratorAgent:
     """Agent responsible for generating and modifying documents."""
 
-    def __init__(self, client: GeminiClient | None = None):
+    def __init__(
+        self,
+        client: GeminiClient | None = None,
+        confirm_write: ConfirmWrite | None = None,
+    ):
         self.client = client or GeminiClient()
         self.intent_analyzer = IntentAnalyzer(client=self.client)
         self.doc_generator = DocGenerator(client=self.client)
-        self.content_file_writer = ContentFileWriter()
+        self.content_file_writer = ContentFileWriter(confirm_write=confirm_write)
+        self.access_gate = FileAccessGate(confirm_write=confirm_write)
 
     def generate_doc(
         self,
@@ -26,17 +33,27 @@ class DocGeneratorAgent:
         supplied_content: str | None = None,
         output_format: str | None = None,
         language: str | None = None,
+        previous_results: list[dict] | None = None,
+        flow_status: dict | None = None,
     ) -> dict:
+        previous_results = previous_results or []
+        flow_status = flow_status or {}
 
         if supplied_content:
             try:
+                destination = self.access_gate.extract_write_destination(
+                    user_message,
+                    history or [],
+                )
                 return self.content_file_writer.write(
                     content=supplied_content,
                     output_format=output_format,
                     language=language,
                     title=self._title_from_request(user_message),
+                    destination=destination,
+                    source_name=self._source_name_from_previous(previous_results),
                 )
-            except Exception as error:
+            except (FileAccessError, ValueError, OSError) as error:
                 return self._error_response(
                     f"File save failed: {error}"
                 )
@@ -47,6 +64,8 @@ class DocGeneratorAgent:
                 user_message=user_message,
                 summary=summary,
                 history=history or [],
+                previous_results=previous_results,
+                flow_status=flow_status,
             )
 
         except Exception as error:
@@ -71,6 +90,8 @@ class DocGeneratorAgent:
                 extracted_intent=extracted_intent,
                 document_data=document_data or [],
                 uploaded_file=uploaded_file,
+                previous_results=previous_results,
+                flow_status=flow_status,
             )
         except Exception as error:
             return self._error_response(
@@ -172,13 +193,28 @@ class DocGeneratorAgent:
     @staticmethod
     def _title_from_request(user_message: str) -> str | None:
         ignored = {
-            "generate", "file", "python", "code", "the", "should", "that",
-            "this", "with", "and", "for", "from", "into", "make", "create",
-            "write", "save", "please", "using",
+            "generate", "file", "python", "java", "code", "the", "should",
+            "that", "this", "with", "and", "for", "from", "into", "make",
+            "create", "write", "save", "please", "using", "check", "return",
+            "inside", "path", "home",
         }
-        words = re.findall(r"[A-Za-z][A-Za-z0-9_+-]{2,}", user_message.lower())
+        without_paths = re.sub(
+            r"(?:~|/|\./|\.\./)[^\s,;]+|[A-Za-z]:\\[^\s,;]+",
+            " ",
+            user_message,
+        )
+        words = re.findall(r"[A-Za-z][A-Za-z0-9_+-]{2,}", without_paths.lower())
         useful = [word for word in words if word not in ignored]
         return useful[0] if useful else None
+
+    @staticmethod
+    def _source_name_from_previous(previous_results: list[dict]) -> str | None:
+        for step in reversed(previous_results):
+            for key in ("file_name", "read_path"):
+                value = step.get(key)
+                if isinstance(value, str) and value.strip():
+                    return Path(value).name
+        return None
 
     @staticmethod
     def _error_response(error: str) -> dict:

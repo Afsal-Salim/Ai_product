@@ -26,6 +26,8 @@ class DocGenerator:
         extracted_intent: dict,
         document_data: list[dict] | None = None,
         uploaded_file: str | None = None,
+        previous_results: list[dict] | None = None,
+        flow_status: dict | None = None,
     ) -> dict:
 
         # Step 1: Generate structured document content
@@ -34,6 +36,8 @@ class DocGenerator:
             extracted_intent=extracted_intent,
             document_data=document_data,
             uploaded_file=uploaded_file,
+            previous_results=previous_results,
+            flow_status=flow_status,
         )
 
         # Step 2: Render the requested file type into the output folder

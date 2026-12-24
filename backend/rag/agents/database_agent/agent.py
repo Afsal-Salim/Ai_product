@@ -24,15 +24,21 @@ class DatabaseAgent:
         user_message: str,
         summary: str = "",
         history: list | None = None,
+        previous_results: list[dict] | None = None,
+        flow_status: dict | None = None,
     ) -> dict:
         """Analyze the request, match a registry category, and return matching rows."""
         history = history or []
+        previous_results = previous_results or []
+        flow_status = flow_status or {}
 
         try:
             extracted_intent = self.intent_analyzer.analyze(
                 user_message=user_message,
                 summary=summary,
                 history=history,
+                previous_results=previous_results,
+                flow_status=flow_status,
             )
         except Exception as error:
             return {
